@@ -1,5 +1,7 @@
 package com.delip.glyphstudio.ui.screens
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +52,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,10 +83,12 @@ fun VisualizerScreen(
     onToggleLive: () -> Unit
 ) {
     val palette = LocalGlyphPalette.current
+    val context = LocalContext.current
     val wave by WaveTelemetryBus.snapshot.collectAsState()
     var viewMode by remember { mutableStateOf(requestedMode ?: settings.waveWidgetMode) }
     var demoEnabled by remember { mutableStateOf(false) }
     var isFullscreen by remember { mutableStateOf(false) }
+    var isLandscape by remember { mutableStateOf(false) }
     var showFsControls by remember { mutableStateOf(true) }
 
     LaunchedEffect(requestedMode) {
@@ -98,11 +104,28 @@ fun VisualizerScreen(
             showFsControls = true
             delay(2200L)
             showFsControls = false
+        } else {
+            isLandscape = false
+        }
+    }
+
+    // Apply orientation change seamlessly while fullscreen; restore on exit/dispose
+    LaunchedEffect(isFullscreen, isLandscape) {
+        val activity = context as? Activity ?: return@LaunchedEffect
+        activity.requestedOrientation = if (isFullscreen && isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else if (isFullscreen) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
     DisposableEffect(Unit) {
-        onDispose { onFullscreenChange(false) }
+        onDispose {
+            onFullscreenChange(false)
+            (context as? Activity)?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
 
     BackHandler(enabled = isFullscreen) {
@@ -223,6 +246,22 @@ fun VisualizerScreen(
                                 color = Color.White
                             )
                         }
+                    }
+                    // Rotate portrait <-> landscape toggle
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (isLandscape) Color.White else Color(0xFF1A1A1A))
+                            .clickable { isLandscape = !isLandscape },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ScreenRotation,
+                            contentDescription = "Rotate fullscreen",
+                            tint = if (isLandscape) Color.Black else Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                     Box(
                         modifier = Modifier
