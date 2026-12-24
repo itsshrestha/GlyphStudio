@@ -9,5 +9,6 @@
     <string name="widget_preset_label">Glyph Preset Card (2×2)</string>
     <string name="widget_deck_label">Glyph Studio Deck (4×2)</string>
     <string name="widget_wave_label">Glyph Wave Beat (4×2)</string>
+    <string name="widget_scope_label">Glyph Scope Wave (4×2)</string>
     <string name="notif_channel_live">Live Visualizer</string>
 </resources>

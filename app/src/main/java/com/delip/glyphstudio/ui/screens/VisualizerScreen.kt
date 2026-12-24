@@ -1,11 +1,16 @@
 package com.delip.glyphstudio.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +24,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,6 +56,7 @@ import com.delip.glyphstudio.audio.dsp.WaveSnapshot
 import com.delip.glyphstudio.audio.dsp.WaveTelemetryBus
 import com.delip.glyphstudio.data.AppSettings
 import com.delip.glyphstudio.data.AudioSourceMode
+import com.delip.glyphstudio.data.WaveDisplayMode
 import com.delip.glyphstudio.service.LiveServiceStatus
 import com.delip.glyphstudio.ui.components.NothingCard
 import com.delip.glyphstudio.ui.components.NothingPillButton
@@ -57,23 +68,46 @@ import kotlinx.coroutines.delay
 import kotlin.math.log10
 import kotlin.math.roundToInt
 
-private enum class WaveViewMode(val label: String) {
-    ECG("ECG BEAT"),
-    SCOPE("SCOPE"),
-    DUAL("DUAL")
-}
-
 @Composable
 fun VisualizerScreen(
     settings: AppSettings,
     serviceStatus: LiveServiceStatus,
+    requestedMode: WaveDisplayMode? = null,
+    onRequestedModeConsumed: () -> Unit = {},
+    onFullscreenChange: (Boolean) -> Unit = {},
     onSelectSource: (AudioSourceMode) -> Unit,
     onToggleLive: () -> Unit
 ) {
     val palette = LocalGlyphPalette.current
     val wave by WaveTelemetryBus.snapshot.collectAsState()
-    var viewMode by remember { mutableStateOf(WaveViewMode.ECG) }
+    var viewMode by remember { mutableStateOf(requestedMode ?: settings.waveWidgetMode) }
     var demoEnabled by remember { mutableStateOf(false) }
+    var isFullscreen by remember { mutableStateOf(false) }
+    var showFsControls by remember { mutableStateOf(true) }
+
+    LaunchedEffect(requestedMode) {
+        if (requestedMode != null) {
+            viewMode = requestedMode
+            onRequestedModeConsumed()
+        }
+    }
+
+    LaunchedEffect(isFullscreen) {
+        onFullscreenChange(isFullscreen)
+        if (isFullscreen) {
+            showFsControls = true
+            delay(2200L)
+            showFsControls = false
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onFullscreenChange(false) }
+    }
+
+    BackHandler(enabled = isFullscreen) {
+        isFullscreen = false
+    }
 
     // Smooth demo pulse loop when idle so user can always preview the heartbeat monitor live
     LaunchedEffect(demoEnabled, serviceStatus.running) {
@@ -85,6 +119,130 @@ fun VisualizerScreen(
                 delay(32L)
             }
         }
+    }
+
+    if (isFullscreen) {
+        // Pure OLED edge-to-edge Beat / Wave Monitor — tap anywhere to reveal/hide minimal controls
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { showFsControls = !showFsControls }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp, vertical = 18.dp)
+            ) {
+                when (viewMode) {
+                    WaveDisplayMode.ECG -> EcgMonitorCanvas(
+                        wave = wave,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    WaveDisplayMode.SCOPE -> ScopeMonitorCanvas(
+                        wave = wave,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    WaveDisplayMode.DUAL -> {
+                        EcgMonitorCanvas(
+                            wave = wave,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1.15f)
+                        )
+                        SpacerH(10.dp)
+                        ScopeMonitorCanvas(
+                            wave = wave,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(0.85f)
+                        )
+                    }
+                }
+            }
+
+            // Tiny corner red beat pulse dot even when controls are hidden
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(20.dp)
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(if (wave.beatActive) NothingRed else Color(0xFF2A0C0E))
+            )
+
+            // Auto-hiding minimal floating controls on tap
+            AnimatedVisibility(
+                visible = showFsControls,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(220)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 28.dp, start = 18.dp, end = 18.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xD80D0D0D))
+                        .border(1.dp, Color(0xFF2E2E2E), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WaveDisplayMode.entries.forEach { m ->
+                        val sel = viewMode == m
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (sel) Color.White else Color.Transparent)
+                                .clickable { viewMode = m }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = m.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                color = if (sel) Color.Black else Color(0xFFB0B0B0)
+                            )
+                        }
+                    }
+                    if (!serviceStatus.running) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (demoEnabled) NothingRed else Color(0xFF1A1A1A))
+                                .clickable { demoEnabled = !demoEnabled }
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = if (demoEnabled) "STOP" else "DEMO",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF1A1A1A))
+                            .clickable { isFullscreen = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FullscreenExit,
+                            contentDescription = "Exit fullscreen",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+        return
     }
 
     val pulseScale by animateFloatAsState(
@@ -163,7 +321,7 @@ fun VisualizerScreen(
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            WaveViewMode.entries.forEach { m ->
+            WaveDisplayMode.entries.forEach { m ->
                 val sel = viewMode == m
                 Box(
                     modifier = Modifier
@@ -184,7 +342,7 @@ fun VisualizerScreen(
             }
         }
 
-        // Hero ECG / Heartbeat Monitor Screen
+        // Hero ECG / Heartbeat Monitor Screen (tap screen or top-right icon for fullscreen!)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -196,42 +354,65 @@ fun VisualizerScreen(
                     if (wave.beatActive) NothingRed.copy(alpha = 0.75f) else palette.borderStrong,
                     RoundedCornerShape(24.dp)
                 )
+                .clickable { isFullscreen = true }
                 .padding(14.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top telemetry strip
+                // Top telemetry strip + Fullscreen toggle
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "CH-1 · ${if (viewMode == WaveViewMode.SCOPE) "PCM SCOPE" else "QRS BEAT"}",
+                        text = "CH-1 · ${if (viewMode == WaveDisplayMode.SCOPE) "PCM SCOPE" else "QRS BEAT"}",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = Color(0xFF8A8A8A)
                     )
-                    Text(
-                        text = "${dbValue.roundToInt()} dBFS  ·  ${(wave.peak * 100).roundToInt()}% PK",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = if (wave.beatActive) NothingRed else Color(0xFF8A8A8A)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "${dbValue.roundToInt()} dBFS  ·  ${(wave.peak * 100).roundToInt()}% PK",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color = if (wave.beatActive) NothingRed else Color(0xFF8A8A8A)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1A1A1A))
+                                .border(1.dp, Color(0xFF2E2E2E), CircleShape)
+                                .clickable { isFullscreen = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Fullscreen,
+                                contentDescription = "Fullscreen monitor",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                 }
 
                 SpacerH(8.dp)
 
                 when (viewMode) {
-                    WaveViewMode.ECG -> EcgMonitorCanvas(
+                    WaveDisplayMode.ECG -> EcgMonitorCanvas(
                         wave = wave,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
                     )
-                    WaveViewMode.SCOPE -> ScopeMonitorCanvas(
+                    WaveDisplayMode.SCOPE -> ScopeMonitorCanvas(
                         wave = wave,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
                     )
-                    WaveViewMode.DUAL -> {
+                    WaveDisplayMode.DUAL -> {
                         EcgMonitorCanvas(
                             wave = wave,
                             modifier = Modifier
@@ -469,11 +650,15 @@ private fun ScopeMonitorCanvas(wave: WaveSnapshot, modifier: Modifier = Modifier
 
         val path = Path()
         val dx = w / (scope.size - 1)
-        for (i in scope.indices) {
-            val x = i * dx
-            val y = (midY - scope[i] * h * 0.44f).coerceIn(3f, h - 3f)
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        path.moveTo(0f, (midY - scope[0] * h * 0.44f).coerceIn(3f, h - 3f))
+        for (i in 1 until scope.size - 1) {
+            val cx = i * dx
+            val cy = (midY - scope[i] * h * 0.44f).coerceIn(3f, h - 3f)
+            val nx = (i + 1) * dx
+            val ny = (midY - scope[i + 1] * h * 0.44f).coerceIn(3f, h - 3f)
+            path.quadraticTo(cx, cy, (cx + nx) * 0.5f, (cy + ny) * 0.5f)
         }
+        path.lineTo(w, (midY - scope.last() * h * 0.44f).coerceIn(3f, h - 3f))
         drawPath(
             path = path,
             color = if (wave.beatActive) NothingRed else Color.White,

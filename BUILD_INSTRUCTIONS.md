@@ -35,33 +35,23 @@ Before writing any code, keep the difference between the standard **Phone (4a)**
 | Red Recording Square | Privacy indicator driven by stock Camera (`Rec.light`) | Dedicated camera indicator |
 
 > [!IMPORTANT]
-> **Verified directly on your connected Nothing Phone (4a) via ADB (read-only):**
+> **Nothing Phone (4a) Platform & SDK Notes (Sanitized Public Specs):**
 >
-> | Property | Verified Value | Impact on Your Build |
+> | Property | Spec / Value | Impact on Your Build |
 > | --- | --- | --- |
-> | Model / Codename | **`A069`** / **`Frogger`** | Target device check alongside `Common.is25111()` |
-> | SoC / Platform | Qualcomm **`SM7635`** (`volcano`), `arm64-v8a` | Plenty of headroom for 60 FPS FFT + Compose Canvas |
-> | OS / API Level | **Android 17 (API `37`)**, **Nothing OS `5.0`** (`C5.0-261023-2145`) | Test with `targetSdk = 36` or `37` (`minSdk = 32` matches `tech.abra.glyphstudio`) |
-> | Kernel / Memory Page | `6.1.172-android14-11`, `PAGE_SIZE = 4096` | Still keep 16 KB ELF alignment for future Android compatibility |
-> | Display / RAM | `1224×2720` @ `480 dpi` (`~408×907 dp`), `7.2 GB` RAM | Test UI & Phone (4a) preview aspect ratio at `480 dpi` |
-> | Native Audio Rate | **`48000 Hz`**, low-latency HAL `192` frames (normal `960`/`1920`) | Standardize `AudioRecord` & DSP ring buffer at **`48 kHz`** |
-> | Audio Codecs (Vorbis) | **Decoder only** (`c2.android.vorbis.decoder`) — **NO built-in Vorbis encoder** | Confirms you **must** bundle a software Ogg Vorbis encoder |
-> | Vibrator Capabilities | `supportedEffects = [CLICK, DOUBLE_CLICK, TICK, THUD, POP, HEAVY_CLICK]`, **`supportedPrimitives = []`**, `defaultVibrationAmplitude = 255` | **Do NOT rely on `VibrationEffect.Composition` primitives** — use `createPredefined(...)` or `createWaveform(timings, amplitudes, -1)` |
-> | Sensors Present | `lsm6dsv` Accel (`479.85 Hz`) & Gyro (`479.85 Hz`), `och191x` Magnetometer (`100 Hz`), `Rotation Vector` (`200 Hz`), `hx32062secr` Light & Proximity (wakeup + non-wakeup), Gravity, Linear Accel | Every Bonus Toolkit sensor tool (§9: Compass, Flip-to-Timer, Shake Dice) is fully supported |
-> | Glyph System Service | `com.nothing.thirdparty` (`13.01.01`, `minSdk=37`, `targetSdk=37`) exposing `com.nothing.thirdparty/.GlyphService` (`action: com.nothing.thirdparty.bind_glyphservice`) | Defines `com.nothing.ketchum.permission.ENABLE` with **`protectionLevel=normal`** (auto-granted at install, no runtime prompt) |
-> | Stock Glyph Apps | `com.nothing.glyph` (`1.0.1`), `com.nothing.glyphnotification`, `com.nothing.generateringtoneservice` (`1.0`), `com.nothing.proxy`; **separate `com.nothing.glyph.composer` app is NOT pre-installed** (Nothing OS 5.0 consolidated controls into `com.nothing.glyph`) | Do **not** assume Glyph Composer is installed — inspect a Phone (4a) `.ogg` from `glyphtones.firu.dev` or study `BhuvaneshwarMarri/GlyphBarComposer-4a` (§3) instead |
-> | Feature Flag | `com.nothing.feature.glyph` (plus `com.nothing.feature.essential.key`, `ntwidget.V1_2`) | Use `pm.hasSystemFeature("com.nothing.feature.glyph")` for runtime guard |
-> | `nt_glyph_interface_debug_enable` | Currently **`null`** (unset) | Run `adb shell settings put global nt_glyph_interface_debug_enable 1` only when you start local SDK testing |
-> | Global Glyph Settings | `led_effect_enable=1`, `led_brightness_value=1`, `led_auto_brightness_enable=1`, `led_effect_music_enalbe=0`, `led_effect_volume_indicator_enable=1`, `glyph_timer_time_millis=60000`, `glyph_progress_main_switch=1` (system) | Read-only awareness: respect system brightness/bedtime/master toggles where possible |
-> | Reference App Installed | `tech.abra.glyphstudio` v`4.212.0` (`versionCode=190`, `minSdk=32`, `targetSdk=36`, `arm64-v8a`, `pageSizeCompat=0`) | Uses `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `MICROPHONE`, **and `MEDIA_PLAYBACK`**, `GlyphLiveTileService`, `GlyphMicTileService`, `GlyphLiveWidgetProvider`, `GlyphMicWidgetProvider`, `ACTION_VIEW`/`ACTION_SEND` audio import, `READ_MEDIA_AUDIO`, `WRITE_SETTINGS`, `READ/WRITE_CONTACTS`, `WAKE_LOCK`, `VIBRATE`, `ACCESS_LOCAL_NETWORK` (and is **not** battery-idle whitelisted by default) |
-> | Existing Ringtones | `/sdcard/Ringtones/` has `.mp3`/`.m4a` only; `/sdcard/Ringtones/Compositions/` **does not exist yet**; `/product/media/audio/ringtones/*.ogg` are legacy plain audio Vorbis files (no Glyph metadata tags) | Your app should create `Ringtones/Compositions` via `MediaStore` (`RELATIVE_PATH`) when exporting |
->
-> **Still to verify inside the downloaded `Glyph-Developer-Kit` `.aar`:**
-> 1. Exact constant name for Phone (4a) channel indexing (e.g., `Glyph.Code_25111.A1`..`A6` or `0`..`5`).
-> 2. Whether the `.aar` exposes **only the 6 white squares (`A1`–`A6`)**, or also exposes the **54 individual mini-LED sub-zones** (9 per square) and/or the **red bottom square**.
-> 3. Exact brightness range accepted by `GlyphFrame.Builder` on `DEVICE_25111` (`0..4095`, `0..255`, or boolean toggles).
-> 4. Whether `com.nothing.thirdparty/.GlyphService` allows driving LEDs while **screen is off / app is backgrounded** via a `ForegroundService` on **Nothing OS 5.0 / Android 17**.
-> 5. Note on `com.nothing.thirdparty` `minSdk=37`: confirm your GDK `.aar` works cleanly against `com.nothing.thirdparty` v`13.01.01` on Nothing OS 5.0 (it clearly works for `tech.abra.glyphstudio` targeting `36`).
+> | Model / Codename | **`A069`** / **`Frogger`** | Match with `Common.is25111()` / `Glyph.DEVICE_25111` |
+> | SoC / ABI | Qualcomm **`SM7635`** (`arm64-v8a`) | Plenty of headroom for 60 FPS FFT + Compose Canvas |
+> | OS / API Level | **Android 17 (API `37`)** / **Nothing OS `5.0`** | Test with `minSdk = 33` (required by `glyph-matrix-sdk-2.0.aar`), `targetSdk = 35+` |
+> | Display | `1224×2720` @ `480 dpi` | Size Phone (4a) preview cleanly in dp |
+> | Native Audio Rate | **`48000 Hz`** | Standardize `AudioRecord` & DSP ring buffer at **`48 kHz`** |
+> | Audio Codecs (Vorbis) | Decoder only (`c2.android.vorbis.decoder`) — no built-in Vorbis encoder | Bundle a software Ogg Vorbis encoder (`dev.ffmpegkit-maintained:ffmpeg-kit-audio`) |
+> | Vibrator Capabilities | `supportedEffects = [CLICK, DOUBLE_CLICK, TICK, THUD, POP, HEAVY_CLICK]`, **`supportedPrimitives = []`**, amplitude `0..255` | Use `createPredefined(...)` or `createWaveform(timings, amplitudes, -1)` instead of `Composition` primitives |
+> | Sensors | Accelerometer, Gyroscope, Magnetometer, Rotation Vector, Light, Proximity | Supports Compass, Flip-to-Timer, and Shake Dice |
+> | Glyph System Service | `com.nothing.thirdparty/.GlyphService` (`com.nothing.ketchum.permission.ENABLE`, `protectionLevel=normal`) | Auto-granted at install; Android 16+ authorizes SDK sessions without requiring a production key |
+> | Feature Flag | `com.nothing.feature.glyph` | Guard hardware init with `pm.hasSystemFeature("com.nothing.feature.glyph")` |
+> | Channel Layout (`DEVICE_25111`) | `Glyph.Code_25111.A_1`..`A_6` (`0`..`5`) + optional 7th red index in `setFrameColors(IntArray(7))` | Auto-fallback to `IntArray(6)` if firmware rejects 7 elements |
+> | Ringtones Folder | `Ringtones/Compositions/` (created on demand via `MediaStore`) | Use `RELATIVE_PATH = Environment.DIRECTORY_RINGTONES + "/Compositions"` |
+> | Stock Glyph Composer | Not pre-installed on Nothing OS 5.0 | Inspect sample `.ogg` files from `glyphtones.firu.dev` or reference `BhuvaneshwarMarri/GlyphBarComposer-4a` (§3) |
 
 ---
 

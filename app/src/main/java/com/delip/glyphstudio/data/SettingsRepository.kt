@@ -37,7 +37,13 @@ class SettingsRepository(context: Context) {
             WidgetStyle.valueOf(prefs.getString("widget_style", WidgetStyle.TRANSLUCENT.name)!!)
         }.getOrDefault(WidgetStyle.TRANSLUCENT),
         widgetOpacity = prefs.getFloat("widget_opacity", 0.56f).coerceIn(0.18f, 0.95f),
-        widgetShowDotGrid = prefs.getBoolean("widget_dot_grid", true)
+        widgetShowDotGrid = prefs.getBoolean("widget_dot_grid", true),
+        waveWidgetMode = runCatching {
+            WaveDisplayMode.valueOf(prefs.getString("wave_widget_mode", WaveDisplayMode.ECG.name)!!)
+        }.getOrDefault(WaveDisplayMode.ECG),
+        waveWidgetFps = runCatching {
+            WaveWidgetFps.valueOf(prefs.getString("wave_widget_fps", WaveWidgetFps.SMOOTH.name)!!)
+        }.getOrDefault(WaveWidgetFps.SMOOTH)
     )
 
     fun update(transform: (AppSettings) -> AppSettings) {
@@ -60,7 +66,16 @@ class SettingsRepository(context: Context) {
             .putString("widget_style", next.widgetStyle.name)
             .putFloat("widget_opacity", next.widgetOpacity)
             .putBoolean("widget_dot_grid", next.widgetShowDotGrid)
+            .putString("wave_widget_mode", next.waveWidgetMode.name)
+            .putString("wave_widget_fps", next.waveWidgetFps.name)
             .apply()
+    }
+
+    fun cycleWaveWidgetMode(): WaveDisplayMode {
+        val all = WaveDisplayMode.entries
+        val next = all[(all.indexOf(current.waveWidgetMode) + 1) % all.size]
+        update { it.copy(waveWidgetMode = next) }
+        return next
     }
 
     fun cyclePreset(): VisualizerPreset {

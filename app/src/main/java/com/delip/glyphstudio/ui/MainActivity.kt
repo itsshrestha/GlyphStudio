@@ -8,6 +8,10 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -56,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.delip.glyphstudio.GlyphStudioApp
 import com.delip.glyphstudio.data.AudioSourceMode
+import com.delip.glyphstudio.data.WaveDisplayMode
 import com.delip.glyphstudio.service.LiveVisualizerService
 import com.delip.glyphstudio.service.MediaProjectionHolder
 import com.delip.glyphstudio.tools.ToolkitController
@@ -82,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private var incomingAudioUri = mutableStateOf<Uri?>(null)
     private var triggerSystemLive = mutableStateOf(false)
     private var openVisualizer = mutableStateOf(false)
+    private var requestedWaveMode = mutableStateOf<WaveDisplayMode?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -110,9 +116,11 @@ class MainActivity : ComponentActivity() {
                     incomingAudioUri = incomingAudioUri.value,
                     triggerSystemLive = triggerSystemLive.value,
                     openVisualizer = openVisualizer.value,
+                    requestedWaveMode = requestedWaveMode.value,
                     onIncomingConsumed = { incomingAudioUri.value = null },
                     onTriggerSystemConsumed = { triggerSystemLive.value = false },
                     onOpenVisualizerConsumed = { openVisualizer.value = false },
+                    onRequestedWaveModeConsumed = { requestedWaveMode.value = null },
                     onUpdateSettings = { app.settings.update(it) }
                 )
             }
@@ -121,6 +129,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
@@ -133,6 +142,12 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_VISUALIZER, false)) {
             openVisualizer.value = true
             intent.removeExtra(EXTRA_OPEN_VISUALIZER)
+        }
+        intent.getStringExtra(EXTRA_WAVE_MODE)?.let { raw ->
+            runCatching { WaveDisplayMode.valueOf(raw) }.getOrNull()?.let {
+                requestedWaveMode.value = it
+            }
+            intent.removeExtra(EXTRA_WAVE_MODE)
         }
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let { incomingAudioUri.value = it }
@@ -151,6 +166,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_TRIGGER_SYSTEM_LIVE = "extra_trigger_system_live"
         const val EXTRA_OPEN_VISUALIZER = "extra_open_visualizer"
+        const val EXTRA_WAVE_MODE = "extra_wave_mode"
     }
 }
 
@@ -164,14 +180,40 @@ private fun GlyphStudioShell(
     incomingAudioUri: Uri?,
     triggerSystemLive: Boolean,
     openVisualizer: Boolean,
+    requestedWaveMode: WaveDisplayMode?,
     onIncomingConsumed: () -> Unit,
     onTriggerSystemConsumed: () -> Unit,
     onOpenVisualizerConsumed: () -> Unit,
+    onRequestedWaveModeConsumed: () -> Unit,
     onUpdateSettings: ((com.delip.glyphstudio.data.AppSettings) -> com.delip.glyphstudio.data.AppSettings) -> Unit
 ) {
     val context = LocalContext.current
     val palette = LocalGlyphPalette.current
     var activeTab by remember { mutableStateOf(AppTab.LIVE) }
+    var isWaveFullscreen by remember { mutableStateOf(false) }
+
+    // Manage immersive system bars + keep-screen-on during Fullscreen Wave Monitor
+    DisposableEffect(isWaveFullscreen) {
+        val window = (context as? Activity)?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (isWaveFullscreen) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {
+            if (isWaveFullscreen && window != null) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                WindowCompat.getInsetsController(window, window.decorView)
+                    .show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
@@ -234,7 +276,7 @@ private fun GlyphStudioShell(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
-            .statusBarsPadding()
+            .then(if (isWaveFullscreen) Modifier else Modifier.statusBarsPadding())
     ) {
         when (activeTab) {
             AppTab.LIVE -> LiveScreen(
@@ -250,6 +292,9 @@ private fun GlyphStudioShell(
             AppTab.WAVE -> VisualizerScreen(
                 settings = settings,
                 serviceStatus = serviceStatus,
+                requestedMode = requestedWaveMode,
+                onRequestedModeConsumed = onRequestedWaveModeConsumed,
+                onFullscreenChange = { isWaveFullscreen = it },
                 onSelectSource = { mode ->
                     onUpdateSettings { it.copy(audioSource = mode) }
                 },
@@ -278,18 +323,19 @@ private fun GlyphStudioShell(
         }
 
         // Subtle bottom fade scrim so scrolled cards never ghost behind the nav pill
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, palette.background.copy(alpha = 0.92f), palette.background)
+        if (!isWaveFullscreen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, palette.background.copy(alpha = 0.92f), palette.background)
+                        )
                     )
-                )
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -338,6 +384,7 @@ private fun GlyphStudioShell(
                     }
                 }
             }
+        }
         }
     }
 }

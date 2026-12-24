@@ -115,6 +115,7 @@
                 <action android:name="com.delip.glyphstudio.ACTION_WIDGET_ROLL_DICE" />
                 <action android:name="com.delip.glyphstudio.ACTION_WIDGET_ALL_OFF" />
                 <action android:name="com.delip.glyphstudio.ACTION_WIDGET_NEXT_PRESET" />
+                <action android:name="com.delip.glyphstudio.ACTION_WIDGET_CYCLE_WAVE_MODE" />
             </intent-filter>
         </receiver>
 
@@ -202,6 +203,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/glyph_wave_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".integration.GlyphScopeWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_scope_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glyph_scope_widget_info" />
         </receiver>
 
         <!-- Share generated .ogg / .wav tracks cleanly -->

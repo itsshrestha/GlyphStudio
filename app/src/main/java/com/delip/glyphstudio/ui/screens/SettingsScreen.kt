@@ -47,12 +47,15 @@ import androidx.compose.ui.unit.sp
 import com.delip.glyphstudio.GlyphStudioApp
 import com.delip.glyphstudio.data.AppSettings
 import com.delip.glyphstudio.data.ThemeMode
+import com.delip.glyphstudio.data.WaveDisplayMode
+import com.delip.glyphstudio.data.WaveWidgetFps
 import com.delip.glyphstudio.data.WidgetStyle
 import com.delip.glyphstudio.glyph.GlyphFrameState
 import com.delip.glyphstudio.integration.GlyphDeckWidgetProvider
 import com.delip.glyphstudio.integration.GlyphLiveWidgetProvider
 import com.delip.glyphstudio.integration.GlyphMicWidgetProvider
 import com.delip.glyphstudio.integration.GlyphPresetWidgetProvider
+import com.delip.glyphstudio.integration.GlyphScopeWidgetProvider
 import com.delip.glyphstudio.integration.GlyphStripWidgetProvider
 import com.delip.glyphstudio.integration.GlyphTorchWidgetProvider
 import com.delip.glyphstudio.integration.GlyphWaveWidgetProvider
@@ -245,7 +248,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    // Mock 4x2 Wave Beat (ECG) preview
+                    // Mock 4x2 Wave Beat (pure wave + pulse dot, no captions)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -257,33 +260,31 @@ fun SettingsScreen(
                         if (settings.widgetShowDotGrid) {
                             DotGridBackground(modifier = Modifier.matchParentSize(), spacing = 12.dp, dotRadius = 0.8.dp)
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("WAVE BEAT", style = MaterialTheme.typography.labelSmall, color = fg, fontWeight = FontWeight.Bold)
-                                Text("120 BPM", style = MaterialTheme.typography.labelSmall, color = NothingRed, fontWeight = FontWeight.Bold)
-                            }
-                            Canvas(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(34.dp)
-                            ) {
-                                val w = size.width
-                                val mid = size.height * 0.62f
-                                val pts = floatArrayOf(0f, 0f, 0f, -0.15f, 0.92f, -0.36f, 0.08f, 0.22f, 0f, 0f, 0f, -0.16f, 1f, -0.4f, 0.08f, 0.24f, 0f, 0f)
-                                val dx = w / (pts.size - 1)
-                                for (i in 1 until pts.size) {
-                                    val isBeat = i in 3..5 || i in 11..13
-                                    drawLine(
-                                        color = if (isBeat) NothingRed else fg.copy(alpha = 0.85f),
-                                        start = androidx.compose.ui.geometry.Offset((i - 1) * dx, mid - pts[i - 1] * size.height * 0.55f),
-                                        end = androidx.compose.ui.geometry.Offset(i * dx, mid - pts[i] * size.height * 0.55f),
-                                        strokeWidth = if (isBeat) 4f else 2.2f,
-                                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                                    )
-                                }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(NothingRed)
+                        )
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            val w = size.width
+                            val mid = size.height * 0.62f
+                            val pts = floatArrayOf(0f, 0f, 0f, -0.15f, 0.92f, -0.36f, 0.08f, 0.22f, 0f, 0f, 0f, -0.16f, 1f, -0.4f, 0.08f, 0.24f, 0f, 0f)
+                            val dx = w / (pts.size - 1)
+                            for (i in 1 until pts.size) {
+                                val isBeat = i in 3..5 || i in 11..13
+                                drawLine(
+                                    color = if (isBeat) NothingRed else fg.copy(alpha = 0.85f),
+                                    start = androidx.compose.ui.geometry.Offset((i - 1) * dx, mid - pts[i - 1] * size.height * 0.55f),
+                                    end = androidx.compose.ui.geometry.Offset(i * dx, mid - pts[i] * size.height * 0.55f),
+                                    strokeWidth = if (isBeat) 4f else 2.2f,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                )
                             }
                         }
                     }
@@ -308,6 +309,39 @@ fun SettingsScreen(
             }
 
             SpacerH(10.dp)
+            SectionLabel("Wave Widget Mode", trailing = settings.waveWidgetMode.shortLabel)
+            SpacerH(8.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WaveDisplayMode.entries.forEach { m ->
+                    NothingChip(
+                        label = m.shortLabel,
+                        selected = settings.waveWidgetMode == m,
+                        onClick = {
+                            onUpdateSettings { it.copy(waveWidgetMode = m) }
+                            GlyphWidgetUpdater.updateAll(context)
+                        }
+                    )
+                }
+            }
+            SpacerH(10.dp)
+            SectionLabel("Wave Widget Rate", trailing = settings.waveWidgetFps.label)
+            SpacerH(8.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WaveWidgetFps.entries.forEach { fps ->
+                    NothingChip(
+                        label = fps.label,
+                        selected = settings.waveWidgetFps == fps,
+                        onClick = { onUpdateSettings { it.copy(waveWidgetFps = fps) } }
+                    )
+                }
+            }
+            SpacerH(4.dp)
+            Text(
+                text = "Uses partial IPC updates & pauses when screen is off. Android launchers cap widgets below 60 FPS.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
+            SpacerH(10.dp)
             Text(
                 text = "Tap to pin any widget directly to your Phone (4a) home screen:",
                 style = MaterialTheme.typography.bodySmall,
@@ -317,6 +351,7 @@ fun SettingsScreen(
             val pinWidgets = listOf(
                 "4×2 Deck" to GlyphDeckWidgetProvider::class.java,
                 "4×2 Wave" to GlyphWaveWidgetProvider::class.java,
+                "4×2 Scope" to GlyphScopeWidgetProvider::class.java,
                 "4×1 Strip" to GlyphStripWidgetProvider::class.java,
                 "2×2 Preset" to GlyphPresetWidgetProvider::class.java,
                 "1×1 Live" to GlyphLiveWidgetProvider::class.java,

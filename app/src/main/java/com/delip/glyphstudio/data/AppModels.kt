@@ -12,6 +12,18 @@ enum class WidgetStyle(val label: String) {
     LIGHT_GLASS("Light Glass")
 }
 
+enum class WaveDisplayMode(val label: String, val shortLabel: String) {
+    ECG("ECG BEAT", "BEAT"),
+    SCOPE("SCOPE", "SCOPE"),
+    DUAL("DUAL", "DUAL")
+}
+
+enum class WaveWidgetFps(val label: String, val intervalMs: Long) {
+    ECO("4 FPS", 250L),
+    SMOOTH("10 FPS", 100L),
+    ULTRA("15 FPS", 67L)
+}
+
 enum class AudioSourceMode(val label: String) {
     SYSTEM("System"),
     MIC("Mic")
@@ -43,7 +55,9 @@ data class AppSettings(
     val gamma: Float = 1.85f,
     val widgetStyle: WidgetStyle = WidgetStyle.TRANSLUCENT,
     val widgetOpacity: Float = 0.56f,
-    val widgetShowDotGrid: Boolean = true
+    val widgetShowDotGrid: Boolean = true,
+    val waveWidgetMode: WaveDisplayMode = WaveDisplayMode.ECG,
+    val waveWidgetFps: WaveWidgetFps = WaveWidgetFps.SMOOTH
 )
 
 data class GlyphTrack(

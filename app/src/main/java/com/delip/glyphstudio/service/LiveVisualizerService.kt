@@ -150,6 +150,7 @@ class LiveVisualizerService : Service() {
         captureJob = serviceScope.launch {
             val engine = VisualizerEngine(fftSize = CHUNK_SIZE, sampleRate = SAMPLE_RATE)
             WaveTelemetryBus.reset()
+            val pm = getSystemService(PowerManager::class.java)
             val buf = FloatArray(CHUNK_SIZE)
             var frameCounter = 0
             var fpsWindowStart = System.currentTimeMillis()
@@ -206,10 +207,10 @@ class LiveVisualizerService : Service() {
                     haptics.triggerBeat(vf.beatStrength, cfg.hapticsStrength)
                 }
 
-                // Refresh 4x2 Heartbeat Wave widget smoothly (~3.5 FPS) while live
-                if (now - lastWaveWidgetMs >= 280L) {
+                // Push lean partial widget update only while screen is ON at user-selected FPS
+                if (pm.isInteractive && (now - lastWaveWidgetMs) >= cfg.waveWidgetFps.intervalMs) {
                     lastWaveWidgetMs = now
-                    GlyphWidgetUpdater.updateWaveOnly(this@LiveVisualizerService)
+                    GlyphWidgetUpdater.updateLiveWaveWidgets(this@LiveVisualizerService)
                 }
 
                 frameCounter++
