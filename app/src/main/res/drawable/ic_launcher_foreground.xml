@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist Phone (4a) vertical Glyph Bar icon with signature red base square -->
+    <path android:fillColor="#FFFFFF" android:pathData="M48,24h12v6.5h-12z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,33h12v6.5h-12z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,42h12v6.5h-12z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,51h12v6.5h-12z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,60h12v6.5h-12z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,69h12v6.5h-12z" />
+    <path android:fillColor="#D71921" android:pathData="M48,78h12v6h-12z" />
+    <!-- Subtle side equalizer dots -->
+    <path android:fillColor="#666666" android:pathData="M36,45m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36,54m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path android:fillColor="#666666" android:pathData="M36,63m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path android:fillColor="#666666" android:pathData="M72,45m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M72,54m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path android:fillColor="#666666" android:pathData="M72,63m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+</vector>

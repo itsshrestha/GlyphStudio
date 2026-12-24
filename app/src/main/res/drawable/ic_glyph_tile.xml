@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Vertical 6-bar Glyph Bar + bottom red dot silhouette -->
+    <path android:fillColor="#FFFFFF" android:pathData="M9.5,2h5v2h-5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M9.5,5.2h5v2h-5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M9.5,8.4h5v2h-5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M9.5,11.6h5v2h-5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M9.5,14.8h5v2h-5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M9.5,18h5v2h-5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M12,21.5m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+</vector>
